@@ -69,8 +69,7 @@ A simple struct for displaying the Files uploaded , Used `os.ReadDir()` for read
 <br>
 Upload handler Reads form file-> creates file with `os.Create(parenDir + header.Filename)`
 uses `io.Copy` to copy the binary to destination file and then finally redirects to /sucess page
-``
-
+```
 GET /           POST /upload
    │                │
    ▼                ▼
@@ -83,3 +82,20 @@ Render          Save to uploads/
                      ▼
                  303 → GET /
 ```
+**CheckPoint 4:** Just because the standard library can do something automatically doesn't mean that's how you'll always build it.
+> We've used `http.FileServer()` to auto config response before now we write our own downloadHandler
+
+- Suppose filename's cat.png -> browser requests `GET /downad?fle=cat.png` (everything after a /? is called a query string).
+- file is key , cat.png is value. Can search multiple values too ex: `/search?q=go&page=2&sort=name`
+- Reading query params: `r.URL.Query.Get("file")`
+- Regist a new route now (/download)
+- http.ServeFile(...) this func 
+    + opnes file, determines content types , set http headers, streams file , closes it.
+    + No need of manually reading bytes
+>[!Note]
+Suppose someone visits<br>
+/download?file=../../../etc/passwd <br>
+What path do we build?
+uploads/../../../etc/passwd<br>
+We are intentionally leaving path travsersal vulnerability for practise
+

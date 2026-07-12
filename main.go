@@ -22,6 +22,7 @@ func main() {
 	}
 	http.HandleFunc("/", homeHandler)
 	http.HandleFunc("/upload", uploadHandler)
+	http.HandleFunc("/download", downloadHandler)
 
 	/*
 		http.Dir() - use this dir
@@ -100,4 +101,21 @@ func uploadHandler(w http.ResponseWriter, r *http.Request) {
 
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 
+}
+
+func downloadHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	filename := r.URL.Query().Get("file")
+	if filename == "" {
+		http.Error(w, "Missing Filename", http.StatusBadRequest)
+		return
+	}
+
+	path := "uploads/" + filename
+	fmt.Println("Downloading:", filename)
+	http.ServeFile(w, r, path)
 }
