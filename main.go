@@ -23,6 +23,28 @@ func main() {
 	http.HandleFunc("/", homeHandler)
 	http.HandleFunc("/upload", uploadHandler)
 
+	/*
+		http.Dir() - use this dir
+		http.FileServer(..) - creates a handler capable of serving files
+		http.StriPrefix()
+		/uploads/cat.png
+				│
+				v
+			Trim prefix
+				│
+				v
+			cat.png
+				│
+				v
+			uploads/cat.png
+	*/
+	http.Handle(
+		"/uploads/",
+		http.StripPrefix(
+			"/uploads/",
+			http.FileServer(http.Dir("uploads")),
+		),
+	)
 	fmt.Println("Server started at http://localhost:8000")
 	http.ListenAndServe(":8000", nil)
 }
