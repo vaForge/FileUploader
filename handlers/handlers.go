@@ -5,13 +5,25 @@ import (
 	"html/template"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/vaForge/FileUploader/models"
 )
+
+const maxUploadSize = 20 << 20 // 20 MB
+
+var allowedContentTypes = map[string]bool{
+	"image/jpeg":      true,
+	"image/png":       true,
+	"image/gif":       true,
+	"application/pdf": true,
+	"text/plain":      true,
+}
 
 var tmpl = template.Must(template.ParseFiles("templates/index.html"))
 
@@ -34,8 +46,16 @@ func HomeHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	data := models.PageData{Files: files}
-	tmpl.Execute(w, data)
+	sort.Strings(files)
+
+	data := models.PageData{
+		Files:   files,
+		Message: r.URL.Query().Get("msg"),
+	}
+	if err := tmpl.Execute(w, data); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 }
 
 func UploadHandler(w http.ResponseWriter, r *http.Request) {
@@ -44,18 +64,31 @@ func UploadHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	//Hard Limit on total request body size
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
 	file, header, err := r.FormFile("file")
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "file too large or missing", http.StatusRequestEntityTooLarge)
 		return
 	}
 	defer file.Close()
 
-	//Keep only the final filenamepart and remove obv bad input
-	safeName := filepath.Base(header.Filename)
-	safeName = strings.TrimSpace(safeName)
+	//Detect actual content-type from bytes not from extension
+	detectedType, err := detectContentType(file)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 
-	if safeName == "" || safeName == "." || safeName == string(filepath.Separator) {
+	if !allowedContentTypes[detectedType] {
+		http.Error(w, "unsupported file type: "+detectedType, http.StatusUnsupportedMediaType)
+		return
+	}
+
+	//Keep only the final filenamepart and remove obv bad input
+	safeName := sanitizeFilename(header.Filename)
+
+	if safeName == "" {
 		http.Error(w, "invalid filename", http.StatusBadRequest)
 		return
 	}
@@ -78,7 +111,8 @@ func UploadHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	msg := url.QueryEscape(fmt.Sprintf("uploaded %s (%s)", finalName, detectedType))
+	http.Redirect(w, r, "/?msg="+msg, http.StatusSeeOther)
 }
 
 func DownloadHandler(w http.ResponseWriter, r *http.Request) {
@@ -97,4 +131,26 @@ func DownloadHandler(w http.ResponseWriter, r *http.Request) {
 	path := filepath.Join("uploads", filename)
 
 	http.ServeFile(w, r, path)
+}
+
+func sanitizeFilename(name string) string {
+	name = filepath.Base(name)
+	name = strings.TrimSpace(name)
+	name = strings.ReplaceAll(name, " ", "_")
+	name = strings.ReplaceAll(name, "/", "_")
+	name = strings.ReplaceAll(name, "\\", "_")
+	return name
+}
+
+func detectContentType(file io.ReadSeeker) (string, error) {
+	buf := make([]byte, 512)
+
+	n, err := file.Read(buf)
+	if err != nil && err != io.EOF {
+		return "", err
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return "", err
+	}
+	return http.DetectContentType(buf[:n]), nil
 }

@@ -1,5 +1,6 @@
 package models
 
 type PageData struct {
-	Files []string
+	Files   []string
+	Message string
 }

@@ -99,3 +99,12 @@ What path do we build?
 uploads/../../../etc/passwd<br>
 We are intentionally leaving path travsersal vulnerability for practise
 
+**CheckPoint 5:**
+- Architecture Changed we have handlers/ , models, for better & clean structure 
+- Server accepts whatever browser sends, we wanna stop oversized uploads, unwanted file types before they get processed, And the standard way is 
+    + Wrap the request body with `http.MaxBytesReader` , then continue with r.FormFile(...) , return `413 Request Entity too large` when file's too big
+      + Never trust client, req size
+    + Detect the real type from content `http.DetectContentType` checks what the file really is.
+    + Reject files outside a small allowlist (implemented with `allowedContentType` map)  
+    + Also implemented sanitizeFileName for better path uploads
+- filepath.Base blocks path traversal tricks and then we use filepath.Join("uploads",filename)
