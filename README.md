@@ -63,3 +63,23 @@ file │ header │ err
   ▼
 header.Filename
 ```
+**CheckPoint 3:**
+Made use of go html templates to range query uploads from internal uploads dir and display.<br>
+A simple struct for displaying the Files uploaded , Used `os.ReadDir()` for reading and then pass data to struct and exectulte tmplate
+<br>
+Upload handler Reads form file-> creates file with `os.Create(parenDir + header.Filename)`
+uses `io.Copy` to copy the binary to destination file and then finally redirects to /sucess page
+``
+
+GET /           POST /upload
+   │                │
+   ▼                ▼
+homeHandler    uploadHandler
+   │                │
+Read uploads   FormFile → Create → Copy
+   │                │
+Render          Save to uploads/
+                     │
+                     ▼
+                 303 → GET /
+```

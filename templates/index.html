@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple File Uploader</title>
+
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            max-width: 700px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        form {
+            margin: 20px 0;
+        }
+
+        button {
+            padding: 8px 14px;
+            cursor: pointer;
+        }
+
+        ul {
+            padding-left: 20px;
+        }
+
+        li {
+            margin: 8px 0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Simple File Uploader</h1>
+
+    <form action="/upload" method="POST" enctype="multipart/form-data">
+
+        <input
+            type="file"
+            name="file"
+            required
+        >
+
+        <button type="submit">
+            Upload
+        </button>
+
+    </form>
+
+    <hr>
+
+    <h2>Uploaded Files</h2>
+
+    {{if .Files}}
+
+    <ul>
+        {{range .Files}}
+            <li>
+                <a href = "/uploads/{{.}}">
+                    {{.}}
+                </a>
+            </li>
+        {{end}}
+    </ul>
+
+    {{else}}
+
+    <p>No files uploaded yet.</p>
+
+    {{end}}
+
+</body>
+</html>

@@ -3,27 +3,23 @@ package main
 import (
 	"fmt"
 	"html/template"
+	"io"
 	"net/http"
+	"os"
 )
 
-var page = template.Must(template.New("index").Parse(`
-<!DOCTYPE html>
-<html>
-<head>
-	<meta charset="UTF-8">
-	<title>File Uploader</title>
-</head>
-<body>
-	<h1>File Uploader</h1>
-	<form action="/upload" method="post" enctype="multipart/form-data">
-		<input type="file" name="file" required>
-		<input type="submit" value="Upload">
-	</form>
-</body>
-</html>
-`))
+type PageData struct {
+	Files []string
+}
+
+var tmpl = template.Must(template.ParseFiles("templates/index.html"))
 
 func main() {
+
+	//Create uploads dir if it doesn't exist
+	if err := os.MkdirAll("uploads", 0755); err != nil {
+		panic(err)
+	}
 	http.HandleFunc("/", homeHandler)
 	http.HandleFunc("/upload", uploadHandler)
 
@@ -36,7 +32,22 @@ func homeHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	_ = page.Execute(w, nil)
+
+	entries, err := os.ReadDir("uploads")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	files := make([]string, 0)
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			files = append(files, entry.Name())
+		}
+	}
+
+	data := PageData{Files: files}
+	tmpl.Execute(w, data)
 }
 
 func uploadHandler(w http.ResponseWriter, r *http.Request) {
@@ -52,7 +63,19 @@ func uploadHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	fmt.Fprintf(w, "Uploaded: %s\n", header.Filename)
-	fmt.Fprintf(w, "Size: %d bytes\n", header.Size)
+	dst, err := os.Create("uploads/" + header.Filename) // Intentional Fault
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer dst.Close()
+
+	_, err = io.Copy(dst, file)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 
 }
