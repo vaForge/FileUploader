@@ -9,6 +9,7 @@ import (
 
 	"github.com/vaForge/FileUploader/db"
 	"github.com/vaForge/FileUploader/handlers"
+	"github.com/vaForge/FileUploader/services"
 	"github.com/vaForge/FileUploader/store"
 )
 
@@ -34,33 +35,14 @@ func main() {
 		log.Fatal(err)
 	}
 
+	svc := services.NewFileService(st, "uploads")
+	handlers.SetService(svc)
+
 	http.HandleFunc("/", handlers.HomeHandler)
 	http.HandleFunc("/upload", handlers.UploadHandler)
 	http.HandleFunc("/download", handlers.DownloadHandler)
 	http.HandleFunc("/delete", handlers.DeleteHandler)
 
-	/*
-		http.Dir() - use this dir
-		http.FileServer(..) - creates a handler capable of serving files
-		http.StriPrefix()
-		/uploads/cat.png
-				│
-				v
-			Trim prefix
-				│
-				v
-			cat.png
-				│
-				v
-			uploads/cat.png
-	*/
-	http.Handle(
-		"/uploads/",
-		http.StripPrefix(
-			"/uploads/",
-			http.FileServer(http.Dir("uploads")),
-		),
-	)
 	fmt.Println("Server started at http://localhost:8000")
-	http.ListenAndServe(":8000", nil)
+	log.Fatal(http.ListenAndServe(":8000", nil))
 }

@@ -18,6 +18,13 @@ A) Separation of Concerns ;
     DB struct makes it bloated and hard to maintain. By creating a store, you keep the database configuration pristine.
   - Easier Testing & Mocking without spinning a real phy db , can turn the Store intoa Go interface
 */
+
+type FileStore interface {
+	ListFiles(ctx context.Context) ([]models.FileMeta, error)
+	AppendFile(ctx context.Context, f models.FileMeta) error
+	DeleteFileByStoredName(ctx context.Context, storedName string) error
+}
+
 type Store struct {
 	DB *db.DB //holds ptr to initalised db.DB
 }
@@ -74,7 +81,7 @@ func (s *Store) ListFiles(ctx context.Context) ([]models.FileMeta, error) {
 	return files, rows.Err()
 }
 
-func (s *Store) InsertFile(ctx context.Context, f models.FileMeta) error {
+func (s *Store) AppendFile(ctx context.Context, f models.FileMeta) error {
 	const query = `
 		INSERT INTO files (original_name, stored_name, size_bytes, content_type, uploaded_at)
 		VALUES ($1, $2, $3, $4, $5);
