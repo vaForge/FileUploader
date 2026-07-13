@@ -108,3 +108,15 @@ We are intentionally leaving path travsersal vulnerability for practise
     + Reject files outside a small allowlist (implemented with `allowedContentType` map)  
     + Also implemented sanitizeFileName for better path uploads
 - filepath.Base blocks path traversal tricks and then we use filepath.Join("uploads",filename)
+
+**CheckPoint 5:**
+- Added Delete functionality to remove files from upload folder
+- Now comes a real change; we are changing the source of truth for files. We made app scan entire uploads dir for files, now we shall use a meta.json file which contains all meta data: 
+    - OgName,storedname,size,type,time
+    - using storedname for server and ogname for user display
+    - Changed models struct for this json storage
+- loadMetadata() reads uploads/meta.json, parses it and returns list of file records
+- saveMetadata() does reverse, take in mem slice of filename , write to uplods.json , sorted
+- HomeHandler -> loadmetadata -> gets list-> send it to modified template
+- UploadHandler -> save real file to disk, create new filemeta loads old list , append new record,saveMetaData()
+- Deletehandler remove file from uploads->loads old metadata, remove matching record, saves metadata again

@@ -1,6 +1,16 @@
 package models
 
+import "time"
+
 type PageData struct {
-	Files   []string
+	Files   []FileMeta
 	Message string
+}
+
+type FileMeta struct {
+	OriginalName string
+	StoredName   string
+	Size         int64
+	ContentType  string
+	UploadedAt   time.Time
 }

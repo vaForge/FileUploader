@@ -18,6 +18,7 @@ func main() {
 	http.HandleFunc("/", handlers.HomeHandler)
 	http.HandleFunc("/upload", handlers.UploadHandler)
 	http.HandleFunc("/download", handlers.DownloadHandler)
+	http.HandleFunc("/delete", handlers.DeleteHandler)
 
 	/*
 		http.Dir() - use this dir
