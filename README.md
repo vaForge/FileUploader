@@ -120,3 +120,36 @@ We are intentionally leaving path travsersal vulnerability for practise
 - HomeHandler -> loadmetadata -> gets list-> send it to modified template
 - UploadHandler -> save real file to disk, create new filemeta loads old list , append new record,saveMetaData()
 - Deletehandler remove file from uploads->loads old metadata, remove matching record, saves metadata again
+
+**CheckPoint 6(Big Change):** We are now moving away from all this in-mem & meta.json storage tricks , We migrate to postgres
+For that We have few architectural Changes : 
+  - Created db pkg handles the how (
+    managing the connection pools,lifetimes,idle timeouts, & conn to PostgresSql)
+  - The store pkg handles the what (executing fileuploader queries,tables,mapping results to domain models)
+  - Please check/revise the files for explanation of Go code for context, pgxpool n other stuff
+  - Now the handlers are yet to be rewritten as they still follow old json handling but Here's few issues:
+    + Look at any handler say Uploadhander
+    + It's responsible for 
+    + ```Receive HTTP request,Validate,Detect MIME(type),generate filename, savefile,insert dbrow (if implemented db functionality to handler) , redirect```
+    + That's 6 responsiblities (A big no). Handler shud just do convert HTTP <-> Go [nothign else]
+  - So I wanna have a new service layer (not just for clean arch) but we finally have business logic.
+    - suppose we add many features such as virus scanning, image thumbnails, s3 storage, logging, compression , etc if we keep adding it in any handler those handlers will cross 600+ lines maybe 
+    - Instead : 
+    ```
+    Browser -> UploadHandler -> UploadService.Upload(...)
+                                  |
+                                  ├────────────┐
+                                  v            v
+                            FileSystem      Database
+    ```
+    - Upload handler now is 
+     ```go 
+    func Uploadhandler(...) {
+      ...
+      err := uploadService.Upload(...)
+      ...
+    }
+    ```
+    Beauty
+    - So services would own internall all business logic (validate-> gen filename -> save file -> insert db rec -> return filemeta) handler doesn't know
+                                   
