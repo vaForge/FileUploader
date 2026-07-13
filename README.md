@@ -153,3 +153,58 @@ For that We have few architectural Changes :
     Beauty
     - So services would own internall all business logic (validate-> gen filename -> save file -> insert db rec -> return filemeta) handler doesn't know
                                    
+
+**CheckPoint 7(Big Change):** We are now moving away from `meta.json` completely. Metadata now lives inside PostgreSQL while uploaded bytes still remain inside the `uploads/` folder.
+
+* Earlier our application's source of truth was a JSON file.
+
+  * Every upload required : Load Metadata -> Append New Record -> Rewrite Entire JSON file.
+  * This works fine for learning but isn't scalable and becomes problematic when multiple requests try to modify the same file.
+* Instead we now use PostgreSQL, where each uploaded file corresponds to one row in the `files` table.
+* Few new architectural changes:
+
+  * Added a **db** package which handles the **how** of talking to PostgreSQL.
+
+    * Reads `DATABASE_URL`
+    * Creates a `pgxpool` connection pool
+    * Configures connection lifetime & idle timeout
+    * Pings the database before starting the server
+    * Exposes a single `DB` instance to the application
+  * Added a **store** package which handles the **what**.
+
+    * Owns all SQL queries of the application.
+    * Exposes methods like:
+
+      * `ListFiles()`
+      * `InsertFile()`
+      * `DeleteFileByStoredName()`
+      * `EnsureSchema()`
+    * Handlers never write SQL directly, they simply call store methods.
+* `main.go` also changed a bit:
+
+  * Connects to PostgreSQL during startup.
+  * Creates the Store.
+  * Ensures the required table exists.
+  * Injects the Store into handlers.
+* Current Flow (After Handler Migration):
+
+```
+Browser -> Handler -> Store -> PostgreSQL
+```
+
+* Instead of:
+
+```
+HomeHandler -> loadMetadata() -> meta.json
+```
+
+We now move towards:
+```
+HomeHandler -> Store.ListFiles() -> PostgreSQL
+UploadHandler->Store.InsertFile()
+DeleteHandler -> Store.DeleteFileByStoredName()
+```
+
+
+* The actual uploaded files are still stored inside the `uploads/` directory; only their metadata has been migrated to PostgreSQL. This separation is also how many real-world applications are designed.
+
