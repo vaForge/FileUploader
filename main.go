@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 
+	"github.com/vaForge/FileUploader/db"
 	"github.com/vaForge/FileUploader/handlers"
+	"github.com/vaForge/FileUploader/store"
 )
 
 func main() {
@@ -15,6 +19,21 @@ func main() {
 	if err := os.MkdirAll("uploads", 0755); err != nil {
 		panic(err)
 	}
+
+	dsn := os.Getenv("DATABASE_URL")
+
+	database, err := db.New(context.Background(), dsn)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer database.Close()
+
+	st := store.New(database)
+
+	if err := st.EnsureSchema(context.Background()); err != nil {
+		log.Fatal(err)
+	}
+
 	http.HandleFunc("/", handlers.HomeHandler)
 	http.HandleFunc("/upload", handlers.UploadHandler)
 	http.HandleFunc("/download", handlers.DownloadHandler)

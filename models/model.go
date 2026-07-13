@@ -9,6 +9,7 @@ type PageData struct {
 }
 
 type FileMeta struct {
+	ID           int64
 	OriginalName string
 	StoredName   string
 	Size         int64
