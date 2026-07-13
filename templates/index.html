@@ -83,6 +83,16 @@
 
 <h2>Uploaded Files</h2>
 
+<form method="GET" action="/">
+    <input
+        type="text"
+        name="q"
+        placeholder="Search files..."
+        value="{{.Query}}"
+    >
+    <button type="submit">Search</button>
+    <a href="/">Clear</a>
+</form>
 {{if .Files}}
 <table>
     <thead>

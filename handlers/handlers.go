@@ -37,7 +37,7 @@ func HomeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// entries, err := os.ReadDir("uploads")
+	// entries, err := os.ReadDir("uploads") //removed this part
 	// if err != nil {
 	// 	http.Error(w, err.Error(), http.StatusInternalServerError)
 	// 	return
@@ -55,9 +55,18 @@ func HomeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	query := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+
+	filtered := make([]models.FileMeta, 0)
+	for _, f := range files {
+		if query == "" || strings.Contains(strings.ToLower(f.OriginalName), query) || strings.Contains(strings.ToLower(f.StoredName), query) {
+			filtered = append(filtered, f)
+		}
+	}
 	data := models.PageData{
-		Files:   files,
+		Files:   filtered,
 		Message: r.URL.Query().Get("msg"),
+		Query:   r.URL.Query().Get("q"),
 	}
 	if err := tmpl.Execute(w, data); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

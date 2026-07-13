@@ -5,6 +5,7 @@ import "time"
 type PageData struct {
 	Files   []FileMeta
 	Message string
+	Query   string
 }
 
 type FileMeta struct {
