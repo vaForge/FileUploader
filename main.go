@@ -36,6 +36,9 @@ func main() {
 	}
 
 	svc := services.NewFileService(st, "uploads")
+	if err := svc.Reconcile(context.Background()); err != nil {
+		log.Println("reoncile warning:", err)
+	}
 	handlers.SetService(svc)
 
 	http.HandleFunc("/", handlers.HomeHandler)

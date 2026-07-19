@@ -103,6 +103,106 @@ func (s *FileService) Delete(ctx context.Context, storedName string) error {
 	return s.store.DeleteFileByStoredName(ctx, storedName)
 }
 
+func (s *FileService) Reconcile(ctx context.Context) error {
+	entries, err := os.ReadDir(s.uploadDir)
+	if err != nil {
+		return err
+	}
+
+	dbFiles, err := s.store.ListFiles(ctx)
+	if err != nil {
+		return err
+	}
+	dbByStored := make(map[string]models.FileMeta, len(dbFiles))
+	for _, f := range dbFiles {
+		dbByStored[f.StoredName] = f
+
+	}
+
+	diskSet := make(map[string]struct{})
+	var firstErr error
+
+	//1) Add missing DB rows for files that exist on disk
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+
+		name := entry.Name()
+
+		diskSet[name] = struct{}{}
+
+		if _, ok := dbByStored[name]; ok {
+			continue
+		}
+
+		fullPath := filepath.Join(s.uploadDir, name)
+
+		stat, err := os.Stat(fullPath)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+
+		f, err := os.Open(fullPath)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+
+		contentType, err := detectContentType(f)
+		_ = f.Close()
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+
+		meta := models.FileMeta{
+			OriginalName: restoreOriginalName(name),
+			StoredName:   name,
+			Size:         stat.Size(),
+			ContentType:  contentType,
+			UploadedAt:   stat.ModTime(),
+		}
+
+		if err := s.store.AppendFile(ctx, meta); err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+		}
+	}
+
+	//2) Remove DB rows for files missing from disk
+	for _, f := range dbFiles {
+		if _, ok := diskSet[f.StoredName]; ok {
+			continue
+		}
+
+		if err := s.store.DeleteFileByStoredName(ctx, f.StoredName); err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+		}
+	}
+
+	return firstErr
+}
+
+func restoreOriginalName(storedName string) string {
+	parts := strings.SplitN(storedName, "_", 2)
+	if len(parts) == 2 {
+		//best-effort recovery of stored safe filename
+		return parts[1]
+	}
+	return storedName
+}
+
 func sanitizeFilename(name string) string {
 	name = filepath.Base(name)
 	name = strings.TrimSpace(name)
